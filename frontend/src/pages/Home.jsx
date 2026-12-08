@@ -1,5 +1,5 @@
 import WorkSection from '../components/WorkSection.jsx';
-import { useSiteImages, imageUrl, useTexts, esc, escBr } from '../hooks/useContent.js';
+import { useSiteImages, imageUrl, useTexts, esc, escBr, cropStyles, styleAttr } from '../hooks/useContent.js';
 
 export default function Home() {
   const si = useSiteImages();
@@ -41,6 +41,31 @@ export default function Home() {
     { title: 'Marble Backsplash', image: '/images/IMG_0595.JPG.jpeg', description: 'Marble-look tile backsplash that brings quiet luxury behind the range.' },
   ];
 
+  // Philosophy cards — image, title, text and crop all come from the admin (Website Images → Home → Philosophy Triad)
+  const philDefaults = [
+    { src: '/images/IMG_0455.jpg', label: 'Residential', text: 'Every home has its own rhythm. We craft bathrooms, kitchens, showers and floors with care — balancing the clean lines of modern design with the practical demands of daily life.' },
+    { src: '/images/IMG_0212.jpg', label: 'Bathrooms', text: 'We build bathrooms that feel like a retreat and function like a machine, with waterproofing, precise tile work and custom showers that last.' },
+    { src: '/images/IMG_0308.jpg', label: 'Kitchens', text: 'The kitchen is the heart of the home. We install backsplashes, floors and finishes that balance warmth, texture and everyday practicality.' },
+  ];
+  const philCards = si.list('philosophy', philDefaults).map((it, i) => {
+    const d = philDefaults[i] || {};
+    const c = cropStyles(it);
+    const title = it.label ?? d.label ?? '';
+    return `
+      <article class="card">
+        <div class="thumb" style="${styleAttr(c.thumb)}">
+          <img src="${esc(imageUrl(it.src || d.src))}" alt="${esc(title)}" style="${styleAttr(c.img)}" loading="lazy" decoding="async">
+        </div>
+        <h3>${esc(title)}</h3>
+        <p>${esc(it.text ?? d.text ?? '')}</p>
+      </article>`;
+  }).join('');
+
+  // Selected Work cards — same idea: admin list wins, built-in text is only the fallback
+  const work = (key, defaults) =>
+    si.list(key, defaults.map((p) => ({ src: p.image, label: p.title, text: p.description })))
+      .map((it) => ({ title: it.label, description: it.text, image: it.src, fit: it.fit, pos: it.pos, ratio: it.ratio }));
+
   const html1 = `
 <section class="hero" id="home" style="background-image:url('${imageUrl(si.get('home', 0, '/images/md-contact.jpg'))}');">
   <div class="hero-inner">
@@ -65,27 +90,7 @@ export default function Home() {
       <div class="line"></div>
     </div>
     <div class="triad-grid">
-      <article class="card">
-        <div class="thumb">
-          <img src="${imageUrl(si.get('philosophy', 0, '/images/IMG_0455.jpg'))}" alt="Open kitchen and living space" loading="lazy" decoding="async">
-        </div>
-        <h3>Residential</h3>
-        <p>Every home has its own rhythm. We craft bathrooms, kitchens, showers and floors with care — balancing the clean lines of modern design with the practical demands of daily life.</p>
-      </article>
-      <article class="card">
-        <div class="thumb">
-          <img src="${imageUrl(si.get('philosophy', 1, '/images/IMG_0212.jpg'))}" alt="Freestanding bathtub in a light-filled bathroom" loading="lazy" decoding="async">
-        </div>
-        <h3>Bathrooms</h3>
-        <p>We build bathrooms that feel like a retreat and function like a machine, with waterproofing, precise tile work and custom showers that last.</p>
-      </article>
-      <article class="card">
-        <div class="thumb">
-          <img src="${imageUrl(si.get('philosophy', 2, '/images/IMG_0308.jpg'))}" alt="White subway tile kitchen backsplash" loading="lazy" decoding="async">
-        </div>
-        <h3>Kitchens</h3>
-        <p>The kitchen is the heart of the home. We install backsplashes, floors and finishes that balance warmth, texture and everyday practicality.</p>
-      </article>
+${philCards}
     </div>
   </div>
 </section>
@@ -260,15 +265,15 @@ export default function Home() {
   return (
     <div>
       <div dangerouslySetInnerHTML={{ __html: html1 }} />
-      <WorkSection category="Residential" eyebrow="Residential" fallback={fallbackResidential.map((p, i) => ({ ...p, image: si.get('work', i, p.image) }))} limit={3} />
+      <WorkSection category="Residential" eyebrow="Residential" fallback={work('work', fallbackResidential)} />
       <div dangerouslySetInnerHTML={{ __html: html2 }} />
-      <WorkSection category="Tile & Flooring" eyebrow="Tile & Flooring" fallback={fallbackTiles.map((p, i) => ({ ...p, image: si.get('work-tiles', i, p.image) }))} limit={3} />
+      <WorkSection category="Tile & Flooring" eyebrow="Tile & Flooring" fallback={work('work-tiles', fallbackTiles)} />
       <div dangerouslySetInnerHTML={{ __html: html3 }} />
-      <WorkSection category="Bathroom" eyebrow="Bathrooms" fallback={fallbackBathrooms.map((p, i) => ({ ...p, image: si.get('work-bathrooms', i, p.image) }))} limit={3} />
+      <WorkSection category="Bathroom" eyebrow="Bathrooms" fallback={work('work-bathrooms', fallbackBathrooms)} />
       <div dangerouslySetInnerHTML={{ __html: html4 }} />
-      <WorkSection category="Shower" eyebrow="Showers" fallback={fallbackShowers.map((p, i) => ({ ...p, image: si.get('work-showers', i, p.image) }))} limit={3} />
+      <WorkSection category="Shower" eyebrow="Showers" fallback={work('work-showers', fallbackShowers)} />
       <div dangerouslySetInnerHTML={{ __html: html5 }} />
-      <WorkSection category="Kitchen" eyebrow="Kitchens" fallback={fallbackKitchens.map((p, i) => ({ ...p, image: si.get('work-kitchens', i, p.image) }))} limit={3} />
+      <WorkSection category="Kitchen" eyebrow="Kitchens" fallback={work('work-kitchens', fallbackKitchens)} />
       <div dangerouslySetInnerHTML={{ __html: html6 }} />
     </div>
   );

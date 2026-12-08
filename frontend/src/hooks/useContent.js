@@ -140,3 +140,28 @@ export function useTexts() {
 export function useSeo() {
   return useShared('seo');
 }
+
+/**
+ * Crop / fit settings of one image entry → inline styles for the card box (.thumb) and the <img>.
+ *   item.fit   'cover' (fill the box, crop the edges) | 'contain' (show the whole picture)
+ *   item.pos   focus point, e.g. '50% 20%' = which part stays visible when cropped
+ *   item.ratio box shape: '4/3' (default) | '1/1' | '3/4' | '16/9' | 'auto' (picture's own shape)
+ * Returns { thumb, img } style objects. Missing values keep the old look (4/3, cover, centre).
+ */
+export function cropStyles(item = {}) {
+  const okRatio = ['4/3', '1/1', '3/4', '16/9', '3/2', '2/3', 'auto'];
+  const ratio = okRatio.includes(item.ratio) ? item.ratio : '4/3';
+  const pos = /^\d{1,3}(\.\d+)?% \d{1,3}(\.\d+)?%$/.test(item.pos || '') ? item.pos : '50% 50%';
+  const contain = item.fit === 'contain';
+  const thumb = { aspectRatio: ratio === 'auto' ? 'auto' : ratio };
+  if (contain && ratio !== 'auto') thumb.background = '#ebe8e2';
+  const img = ratio === 'auto'
+    ? { display: 'block', width: '100%', height: 'auto', objectFit: 'initial' }
+    : { objectFit: contain ? 'contain' : 'cover', objectPosition: pos };
+  return { thumb, img };
+}
+
+/** { aspectRatio:'4/3' } → 'aspect-ratio:4/3;' (for the HTML template strings in Home.jsx) */
+export function styleAttr(obj = {}) {
+  return esc(Object.entries(obj).map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}:${v}`).join(';'));
+}

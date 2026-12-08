@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import API from '../config.js';
+import CropEditor from './CropEditor.jsx';
 import { shrinkImage } from './shrinkImage.js';
 import './admin.css';
 import { ToastProvider, ConfirmProvider, useToast, useConfirm, Modal, Badge, Field, Input, Textarea, Select, Skeleton, TableSkeleton, Empty, Pagination, ImagePicker, useApi, timeAgo, fmtSize } from './ui.jsx';
@@ -453,6 +454,7 @@ function Projects() {
 
   const startCreate = () => setEditing({
     title: '', category: '', location: '', description: '', image: '', gallery: [],
+    fit: 'cover', pos: '50% 50%', ratio: '4/3',
     featured: false, published: true, source: 'database', page: 'Projects', section: 'Backend Project',
   });
   const startEdit = (p) => setEditing({ ...p });
@@ -490,7 +492,7 @@ function Projects() {
   return (
     <>
       <div className="adm-page-head">
-        <div><h1>Projects</h1><p>Portfolio and selected work ({allProjects.length} total)</p></div>
+        <div><h1>Projects</h1><p>Portfolio and selected work ({allProjects.length} total). Note: the Home page “Selected Work” cards are edited in Website Images, not here.</p></div>
         <div className="adm-page-actions">
           <button className="adm-btn adm-btn-primary" onClick={startCreate}>+ Add Project</button>
         </div>
@@ -609,6 +611,7 @@ function Projects() {
             </div>
             <Field label="Description"><Textarea value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></Field>
             <ImagePicker value={editing.image} onChange={(v) => setEditing({ ...editing, image: v })} label="Cover Image" />
+            <CropEditor src={editing.image} value={editing} onChange={(p) => setEditing((e) => ({ ...e, ...p }))} />
             {/* Gallery — additional images */}
             <Field label="Gallery Images">
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.5rem' }}>
@@ -742,7 +745,7 @@ function WebsiteImages() {
   const [search, setSearch] = useState('');
   const [uploading, setUploading] = useState(false);
   const [editTarget, setEditTarget] = useState(null); // index or 'new'
-  const [editForm, setEditForm] = useState({ src: '', label: '', text: '', href: '', cta: '' });
+  const [editForm, setEditForm] = useState({ src: '', label: '', text: '', href: '', cta: '', fit: 'cover', pos: '50% 50%', ratio: '4/3' });
   const uploadRef = useRef(null);
   const API = (window.__ADM_API__ || '').replace(/\/api$/, '');
   const token = localStorage.getItem('admin_token');
@@ -777,6 +780,8 @@ function WebsiteImages() {
     return section.images.filter((i) => i.src).map((i) => ({ src: i.src, label: i.label }));
   };
   const images = selectedSection ? imagesOf(selectedSection) : [];
+  // Sections where the position decides which card the picture goes to — replace only, no add / delete
+  const locked = !!selectedSection && ['philosophy'].includes(selectedSection.id);
 
   const toggleSel = (idx) => setSel((s) => { const n = new Set(s); n.has(idx) ? n.delete(idx) : n.add(idx); return n; });
 
@@ -790,10 +795,10 @@ function WebsiteImages() {
   };
 
   const openEdit = (idx) => {
-    if (idx === 'new') setEditForm({ src: '', label: '', text: '', href: '', cta: '' });
+    if (idx === 'new') setEditForm({ src: '', label: '', text: '', href: '', cta: '', fit: 'cover', pos: '50% 50%', ratio: '4/3' });
     else {
       const it = images[idx] || {};
-      setEditForm({ src: it.src || '', label: it.label || '', text: it.text || '', href: it.href || '', cta: it.cta || '' });
+      setEditForm({ src: it.src || '', label: it.label || '', text: it.text || '', href: it.href || '', cta: it.cta || '', fit: it.fit || 'cover', pos: it.pos || '50% 50%', ratio: it.ratio || '4/3' });
     }
     setEditTarget(idx);
   };
@@ -801,7 +806,7 @@ function WebsiteImages() {
   const saveEdit = async () => {
     if (!editForm.src.trim() || !selectedSection) return;
     const list = [...images];
-    const entry = { src: editForm.src.trim(), label: editForm.label.trim(), text: editForm.text.trim(), href: editForm.href.trim(), cta: editForm.cta.trim() };
+    const entry = { src: editForm.src.trim(), label: editForm.label.trim(), text: editForm.text.trim(), href: editForm.href.trim(), cta: editForm.cta.trim(), fit: editForm.fit, pos: editForm.pos, ratio: editForm.ratio };
     if (editTarget === 'new') list.push(entry); else list[editTarget] = entry;
     await persist({ ...(siteImgs || {}), [selectedSection.id]: list });
     setEditTarget(null);
@@ -906,15 +911,20 @@ function WebsiteImages() {
           <div className="adm-panel-head">
             <h3>{selectedSection.name}</h3>
             <span className="adm-muted">{selectedPage.page} · {selectedSection.type} · {images.length} image{images.length !== 1 ? 's' : ''}{sel.size > 0 ? ` · ${sel.size} selected` : ''}</span>
-            {images.length > 0 && (
+            {images.length > 0 && !locked && (
               <button className="adm-btn adm-btn-sm" onClick={() => setSel(sel.size === images.length ? new Set() : new Set(images.map((_, i) => i)))}>
                 {sel.size === images.length ? 'Deselect all' : 'Select all'}
               </button>
             )}
-            <button className="adm-btn adm-btn-sm adm-btn-primary" onClick={() => openEdit('new')}>+ Add Image</button>
+            {!locked && <button className="adm-btn adm-btn-sm adm-btn-primary" onClick={() => openEdit('new')}>+ Add Image</button>}
           </div>
           <div className="adm-panel-body">
-            {sel.size > 0 && (
+            {locked && (
+              <div style={{ padding: '.6rem .9rem', marginBottom: '1rem', background: 'var(--accent-soft)', borderRadius: 'var(--radius-sm)', fontSize: '.85rem' }}>
+                These are fixed cards (Residential, Bathrooms, Kitchens). Use <strong>Edit</strong> to change a picture, its title, text or crop.
+              </div>
+            )}
+            {sel.size > 0 && !locked && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', padding: '.6rem .9rem', marginBottom: '1rem', background: 'var(--accent-soft)', border: '1px solid var(--accent)', borderRadius: 'var(--radius-sm)' }}>
                 <span style={{ fontSize: '.85rem', fontWeight: 600, color: 'var(--accent)', flex: 1 }}>{sel.size} image{sel.size > 1 ? 's' : ''} selected</span>
                 <button className="adm-btn adm-btn-sm adm-btn-danger" onClick={() => deleteImages([...sel])}>Delete selected</button>
@@ -928,10 +938,10 @@ function WebsiteImages() {
                 {images.map((img, i) => (
                   <div key={i} className={`adm-media-card${sel.has(i) ? ' selected' : ''}`}>
                     <div className="adm-media-img" style={{ cursor: 'pointer' }} onClick={() => toggleSel(i)}>
-                      <img src={img.src} alt={img.label} loading="lazy" onError={(e) => { e.target.style.opacity = .3; }} />
-                      <label className="adm-media-check" onClick={(e) => e.stopPropagation()}>
+                      <img src={img.src} alt={img.label} loading="lazy" style={{ objectPosition: img.pos || '50% 50%', objectFit: img.fit === 'contain' ? 'contain' : undefined }} onError={(e) => { e.target.style.opacity = .3; }} />
+                      {!locked && <label className="adm-media-check" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" checked={sel.has(i)} onChange={() => toggleSel(i)} />
-                      </label>
+                      </label>}
                     </div>
                     <div className="adm-media-info">
                       <div className="adm-media-name">{img.label || 'Image'}</div>
@@ -939,7 +949,7 @@ function WebsiteImages() {
                     </div>
                     <div className="adm-media-actions">
                       <button onClick={() => openEdit(i)}>Edit</button>
-                      <button className="danger" onClick={() => deleteImages([i])}>Delete</button>
+                      {!locked && <button className="danger" onClick={() => deleteImages([i])}>Delete</button>}
                     </div>
                   </div>
                 ))}
@@ -959,9 +969,7 @@ function WebsiteImages() {
         )}>
         {editTarget !== null && (
           <div>
-            <div style={{ borderRadius: 8, overflow: 'hidden', aspectRatio: '4/3', background: 'var(--surface-2)', marginBottom: '1rem', maxWidth: 320 }}>
-              {editForm.src ? <img src={editForm.src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { e.target.style.opacity = .3; }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)' }}>No image</div>}
-            </div>
+            <CropEditor src={editForm.src} value={editForm} onChange={(p) => setEditForm((f) => ({ ...f, ...p }))} />
             <Field label="Image" required hint="Upload from your computer or paste an image URL.">
               <div style={{ display: 'flex', gap: '.5rem' }}>
                 <Input value={editForm.src} onChange={(e) => setEditForm({ ...editForm, src: e.target.value })} placeholder="https://… or /uploads/…" style={{ flex: 1 }} />

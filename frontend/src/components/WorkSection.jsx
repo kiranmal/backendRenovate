@@ -1,24 +1,13 @@
-import { useContent, imageUrl } from '../hooks/useContent.js';
+import { imageUrl, cropStyles } from '../hooks/useContent.js';
 
 /**
- * Selected Work section — fetches projects from backend API and renders
- * a triad grid of project cards for a given category.
- * Falls back to provided static items if no API projects exist.
+ * Selected Work section on the Home page.
+ * Cards come ONLY from Admin -> Website Images ("Selected Work" sections) so there is one place to edit.
+ * `fallback` = the DB list (or the built-in defaults while the DB is empty / offline).
  */
 export default function WorkSection({ category, eyebrow, fallback = [], limit }) {
-  const { data: projects, loading } = useContent('projects');
-
-  // Filter API projects by category (case-insensitive partial match)
-  const apiProjects = (projects || []).filter((p) => {
-    const cat = (p.category || '').toLowerCase();
-    const target = category.toLowerCase();
-    return cat.includes(target) || target.includes(cat);
-  });
-
-  // Use API projects if available, otherwise fallback to static items
-  let items = apiProjects.length > 0 ? apiProjects : fallback;
+  let items = fallback;
   if (limit) items = items.slice(0, limit);
-
   if (items.length === 0) return null;
 
   return (
@@ -29,15 +18,18 @@ export default function WorkSection({ category, eyebrow, fallback = [], limit })
           <div className="line"></div>
         </div>
         <div className="triad-grid">
-          {items.map((p, i) => (
-            <article className="card" key={p.id || i}>
-              <div className="thumb">
-                <img src={imageUrl(p.image)} alt={p.title || 'Project'} loading="lazy" decoding="async" />
-              </div>
-              <h3>{p.title || 'Project'}</h3>
-              <p>{p.description || ''}</p>
-            </article>
-          ))}
+          {items.map((p, i) => {
+            const c = cropStyles(p);
+            return (
+              <article className="card" key={p.id || i}>
+                <div className="thumb" style={c.thumb}>
+                  <img src={imageUrl(p.image)} alt={p.title || 'Project'} style={c.img} loading="lazy" decoding="async" />
+                </div>
+                <h3>{p.title || 'Project'}</h3>
+                <p>{p.description || ''}</p>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>
